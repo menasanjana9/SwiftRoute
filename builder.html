@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SwiftRoute — Build Your Own Route Map</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #14171A;
+    --panel: #1C2125;
+    --border: #2A3136;
+    --text: #ECEDEE;
+    --muted: #8A9199;
+    --amber: #F2B705;
+    --teal: #35C4C9;
+    --danger: #E1543A;
+  }
+  *{ box-sizing: border-box; }
+  body{
+    margin:0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+  }
+  header{
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1{
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 22px;
+    margin:0;
+  }
+  header h1 span{ color: var(--amber); }
+  header p{
+    margin: 6px 0 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .layout{
+    display:grid;
+    grid-template-columns: 320px 1fr;
+    min-height: calc(100vh - 78px);
+  }
+  .panel{
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display:flex;
+    flex-direction:column;
+    gap: 24px;
+    overflow-y:auto;
+  }
+  .panel h2{
+    font-family:'Space Grotesk', sans-serif;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 0 0 10px 0;
+  }
+  input, select, button{
+    font-family:'Inter', sans-serif;
+    font-size: 14px;
+    width:100%;
+    padding: 9px 10px;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  input::placeholder{ color: var(--muted); }
+  .row{ display:flex; gap:8px; }
+  .row > *{ flex:1; }
+  button{
+    cursor:pointer;
+    background: var(--amber);
+    color: #1A1300;
+    border: none;
+    font-weight: 600;
+    transition: transform 0.15s ease, box-shadow 0.2s ease;
+  }
+  button:hover{ transform: translateY(-1px); box-shadow: 0 4px 14px rgba(242,183,5,0.25); }
+  button.secondary{
+    background: transparent;
+    border: 1px solid var(--teal);
+    color: var(--teal);
+    font-weight: 500;
+  }
+  button.danger-btn{
+    background: transparent;
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    padding: 3px 8px;
+    font-size: 12px;
+    width:auto;
+  }
+
+  .chip-list, .road-list{
+    display:flex; flex-wrap:wrap; gap:8px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+  }
+  .chip{
+    background: var(--panel);
+    border:1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 12px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .chip button{ width:auto; padding:0 4px; background:none; color:var(--danger); font-weight:700; }
+  .road-item{
+    display:flex; justify-content:space-between; align-items:center;
+    background: var(--panel);
+    border:1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+  }
+  .road-list{ flex-direction:column; }
+
+  .checks{ display:flex; flex-direction:column; gap:4px; max-height:140px; overflow-y:auto; }
+  .checks label{ display:flex; align-items:center; gap:8px; font-size:13px; }
+  .checks input{ width:auto; accent-color: var(--amber); }
+
+  .canvas-wrap{ padding: 24px; display:flex; flex-direction:column; gap:16px; }
+  svg{ width:100%; height: 440px; background: var(--panel); border:1px solid var(--border); border-radius: 10px; }
+  svg line{ transition: stroke 0.3s ease, stroke-width 0.3s ease; }
+  svg circle{ transition: fill 0.3s ease; }
+  .edge-label{ font-family:'IBM Plex Mono', monospace; font-size: 11px; fill: var(--muted); }
+  .node-label{ font-family:'Space Grotesk', sans-serif; font-size: 13px; fill: var(--text); font-weight: 600; }
+
+  .readout{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 13px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    color: var(--muted);
+    min-height: 70px;
+    line-height: 1.6;
+  }
+  .readout b{ color: var(--amber); }
+  .readout .order-step{ color: var(--teal); }
+  .empty-hint{ color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 760px){
+    .layout{ grid-template-columns: 1fr; }
+    .panel{ border-right:none; border-bottom:1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Swift<span>Route</span></h1>
+  <p>Type in your own locations and roads below — the map and routes update live.</p>
+</header>
+
+<div class="layout">
+  <div class="panel">
+
+    <div>
+      <h2>1. Add a Location</h2>
+      <div class="row">
+        <input id="location-input" placeholder="e.g. Home, Office, Mall" />
+        <button id="add-location" style="max-width:80px;">Add</button>
+      </div>
+      <br>
+      <div class="chip-list" id="location-chips"></div>
+    </div>
+
+    <div>
+      <h2>2. Connect Two Locations (Road)</h2>
+      <select id="road-from"></select>
+      <br><br>
+      <select id="road-to"></select>
+      <br><br>
+      <div class="row">
+        <input id="road-weight" type="number" min="1" placeholder="distance" />
+        <button id="add-road" style="max-width:100px;">Add Road</button>
+      </div>
+      <br>
+      <div class="road-list" id="road-list"></div>
+    </div>
+
+    <div>
+      <h2>3. Find a Route</h2>
+      <select id="start-select"></select>
+      <br><br>
+      <select id="dest-select"></select>
+      <br><br>
+      <button id="run-shortest">Find Shortest Path</button>
+      <br><br>
+      <div class="empty-hint">or pick multiple stops to visit:</div>
+      <div class="checks" id="stop-checks"></div>
+      <br>
+      <button id="run-optimize" class="secondary">Optimize Multi-Stop Route</button>
+    </div>
+
+  </div>
+
+  <div class="canvas-wrap">
+    <svg id="map" viewBox="0 0 800 500"></svg>
+    <div class="readout" id="readout">Add at least 2 locations and a road between them to get started.</div>
+  </div>
+</div>
+
+<script>
+/* ---------- GRAPH ---------- */
+const graph = {
+  adjacency: {},
+  addLocation(name){ this.adjacency[name] = this.adjacency[name] || {}; },
+  addRoad(a, b, weight){
+    this.addLocation(a); this.addLocation(b);
+    this.adjacency[a][b] = weight;
+    this.adjacency[b][a] = weight;
+  },
+  removeLocation(name){
+    delete this.adjacency[name];
+    for (const n of Object.keys(this.adjacency)) delete this.adjacency[n][name];
+  },
+  removeRoad(a,b){
+    if (this.adjacency[a]) delete this.adjacency[a][b];
+    if (this.adjacency[b]) delete this.adjacency[b][a];
+  },
+  neighbors(node){ return this.adjacency[node] || {}; },
+  locations(){ return Object.keys(this.adjacency); },
+  roads(){
+    const list = []; const seen = new Set();
+    for (const a of this.locations()){
+      for (const [b, w] of Object.entries(this.neighbors(a))){
+        const key = [a,b].sort().join('|');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push([a,b,w]);
+      }
+    }
+    return list;
+  }
+};
+
+/* ---------- DIJKSTRA ---------- */
+function shortestPath(graph, start, end){
+  const distances = {};
+  graph.locations().forEach(n => distances[n] = Infinity);
+  distances[start] = 0;
+  const previous = {};
+  const visited = new Set();
+  let pq = [[0, start]];
+
+  while (pq.length){
+    pq.sort((a,b) => a[0]-b[0]);
+    const [currentDist, current] = pq.shift();
+    if (visited.has(current)) continue;
+    visited.add(current);
+    if (current === end) break;
+
+    for (const [neighbor, weight] of Object.entries(graph.neighbors(current))){
+      const newDist = currentDist + weight;
+      if (newDist < distances[neighbor]){
+        distances[neighbor] = newDist;
+        previous[neighbor] = current;
+        pq.push([newDist, neighbor]);
+      }
+    }
+  }
+
+  if (!(end in previous) && end !== start) return { path: null, distance: Infinity };
+  const path = [end];
+  let node = end;
+  while (node !== start){
+    node = previous[node];
+    path.unshift(node);
+  }
+  return { path, distance: distances[end] };
+}
+
+/* ---------- MULTI-STOP OPTIMIZER ---------- */
+function optimizeRoute(graph, start, stops){
+  let remaining = new Set(stops.filter(s => s !== start));
+  let current = start;
+  const visitOrder = [start];
+  const fullPath = [start];
+  let totalDistance = 0;
+
+  while (remaining.size){
+    let bestStop = null, bestDist = Infinity, bestPath = null;
+    for (const stop of remaining){
+      const { path, distance } = shortestPath(graph, current, stop);
+      if (distance < bestDist){ bestDist = distance; bestStop = stop; bestPath = path; }
+    }
+    if (bestStop === null) break;
+    visitOrder.push(bestStop);
+    totalDistance += bestDist;
+    fullPath.push(...bestPath.slice(1));
+    current = bestStop;
+    remaining.delete(bestStop);
+  }
+  return { visitOrder, totalDistance, fullPath };
+}
+
+/* ---------- LAYOUT (auto-arranges nodes in a circle) ---------- */
+let positions = {};
+function recomputeLayout(){
+  const names = graph.locations();
+  const cx = 400, cy = 250, r = names.length <= 1 ? 0 : 180;
+  positions = {};
+  names.forEach((name, i) => {
+    const angle = (2 * Math.PI * i / names.length) - Math.PI/2;
+    positions[name] = names.length === 1
+      ? [cx, cy]
+      : [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+  });
+}
+
+/* ---------- DRAWING ---------- */
+const svg = document.getElementById('map');
+function drawGraph(){
+  recomputeLayout();
+  svg.innerHTML = '';
+  for (const [a,b,w] of graph.roads()){
+    const [x1,y1] = positions[a], [x2,y2] = positions[b];
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',x1); line.setAttribute('y1',y1);
+    line.setAttribute('x2',x2); line.setAttribute('y2',y2);
+    line.setAttribute('stroke', '#3A4046');
+    line.setAttribute('stroke-width', '2');
+    line.setAttribute('id', 'edge-'+[a,b].sort().join('-'));
+    svg.appendChild(line);
+
+    const label = document.createElementNS('http://www.w3.org/2000/svg','text');
+    label.setAttribute('x', (x1+x2)/2);
+    label.setAttribute('y', (y1+y2)/2 - 6);
+    label.setAttribute('class','edge-label');
+    label.textContent = w;
+    svg.appendChild(label);
+  }
+  for (const [name, [x,y]] of Object.entries(positions)){
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx',x); circle.setAttribute('cy',y);
+    circle.setAttribute('r', 12);
+    circle.setAttribute('fill', '#1C2125');
+    circle.setAttribute('stroke', '#35C4C9');
+    circle.setAttribute('stroke-width','2');
+    circle.setAttribute('id', 'node-'+name);
+    svg.appendChild(circle);
+
+    const label = document.createElementNS('http://www.w3.org/2000/svg','text');
+    label.setAttribute('x', x);
+    label.setAttribute('y', y - 20);
+    label.setAttribute('text-anchor','middle');
+    label.setAttribute('class','node-label');
+    label.textContent = name;
+    svg.appendChild(label);
+  }
+}
+
+function animatePath(path){
+  drawGraph();
+  let i = 0;
+  function step(){
+    if (i >= path.length - 1) return;
+    const a = path[i], b = path[i+1];
+    const edge = document.getElementById('edge-'+[a,b].sort().join('-'));
+    if (edge){ edge.setAttribute('stroke', '#F2B705'); edge.setAttribute('stroke-width', '4'); }
+    const nodeB = document.getElementById('node-'+b);
+    if (nodeB) nodeB.setAttribute('fill', '#35C4C9');
+    i++;
+    setTimeout(step, 450);
+  }
+  step();
+}
+
+/* ---------- UI: keep dropdowns/checkboxes in sync with graph ---------- */
+function refreshUI(){
+  const names = graph.locations();
+
+  // location chips
+  const chipBox = document.getElementById('location-chips');
+  chipBox.innerHTML = '';
+  names.forEach(name => {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.innerHTML = `${name} <button data-name="${name}">×</button>`;
+    chip.querySelector('button').addEventListener('click', () => {
+      graph.removeLocation(name);
+      refreshUI(); drawGraph();
+    });
+    chipBox.appendChild(chip);
+  });
+
+  // road-from / road-to / start / dest selects
+  [['road-from'], ['road-to'], ['start-select'], ['dest-select']].forEach(([id]) => {
+    const sel = document.getElementById(id);
+    const prev = sel.value;
+    sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+    if (names.includes(prev)) sel.value = prev;
+  });
+
+  // road list
+  const roadBox = document.getElementById('road-list');
+  roadBox.innerHTML = '';
+  graph.roads().forEach(([a,b,w]) => {
+    const item = document.createElement('div');
+    item.className = 'road-item';
+    item.innerHTML = `<span>${a} ↔ ${b} : ${w}</span>`;
+    const del = document.createElement('button');
+    del.className = 'danger-btn';
+    del.textContent = 'Remove';
+    del.addEventListener('click', () => { graph.removeRoad(a,b); refreshUI(); drawGraph(); });
+    item.appendChild(del);
+    roadBox.appendChild(item);
+  });
+
+  // stop checkboxes
+  const checkBox = document.getElementById('stop-checks');
+  checkBox.innerHTML = names.map(n =>
+    `<label><input type="checkbox" value="${n}"> ${n}</label>`
+  ).join('');
+}
+
+/* ---------- EVENTS ---------- */
+document.getElementById('add-location').addEventListener('click', () => {
+  const input = document.getElementById('location-input');
+  const name = input.value.trim();
+  if (!name) return;
+  if (graph.locations().includes(name)){ alert('That location already exists.'); return; }
+  graph.addLocation(name);
+  input.value = '';
+  refreshUI(); drawGraph();
+});
+document.getElementById('location-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('add-location').click();
+});
+
+document.getElementById('add-road').addEventListener('click', () => {
+  const a = document.getElementById('road-from').value;
+  const b = document.getElementById('road-to').value;
+  const w = parseFloat(document.getElementById('road-weight').value);
+  if (!a || !b){ alert('Add at least 2 locations first.'); return; }
+  if (a === b){ alert('Pick two different locations.'); return; }
+  if (!w || w <= 0){ alert('Enter a valid distance.'); return; }
+  graph.addRoad(a, b, w);
+  document.getElementById('road-weight').value = '';
+  refreshUI(); drawGraph();
+});
+
+document.getElementById('run-shortest').addEventListener('click', () => {
+  const start = document.getElementById('start-select').value;
+  const dest = document.getElementById('dest-select').value;
+  if (!start || !dest){ document.getElementById('readout').textContent = 'Add locations first.'; return; }
+  const { path, distance } = shortestPath(graph, start, dest);
+  const readout = document.getElementById('readout');
+  if (!path){
+    readout.innerHTML = `No path exists between <b>${start}</b> and <b>${dest}</b>. Add a connecting road.`;
+    return;
+  }
+  readout.innerHTML = `<b>Shortest path</b>: ${path.join(' → ')}<br>Total distance: <b>${distance}</b>`;
+  animatePath(path);
+});
+
+document.getElementById('run-optimize').addEventListener('click', () => {
+  const start = document.getElementById('start-select').value;
+  const stops = Array.from(document.querySelectorAll('#stop-checks input:checked')).map(c => c.value);
+  const readout = document.getElementById('readout');
+  if (!start){ readout.textContent = 'Add locations first.'; return; }
+  if (stops.length === 0){ readout.textContent = 'Select at least one stop to visit.'; return; }
+  const { visitOrder, totalDistance, fullPath } = optimizeRoute(graph, start, stops);
+  readout.innerHTML =
+    `<b>Optimized visit order:</b> <span class="order-step">${visitOrder.join(' → ')}</span><br>` +
+    `Total distance: <b>${totalDistance}</b><br>` +
+    `Full path: ${fullPath.join(' → ')}`;
+  animatePath(fullPath);
+});
+
+/* ---------- INITIAL STATE ---------- */
+refreshUI();
+drawGraph();
+</script>
+
+</body>
+</html>
