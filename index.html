@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SwiftRoute — Dispatch Console</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #14171A;
+    --panel: #1C2125;
+    --border: #2A3136;
+    --text: #ECEDEE;
+    --muted: #8A9199;
+    --amber: #F2B705;
+    --teal: #35C4C9;
+    --danger: #E1543A;
+  }
+  *{ box-sizing: border-box; }
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 15% 15%, rgba(242,183,5,0.05), transparent 40%),
+      radial-gradient(circle at 85% 85%, rgba(53,196,201,0.05), transparent 40%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+  }
+  ::selection{ background: var(--amber); color: #1A1300; }
+  ::-webkit-scrollbar{ width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track{ background: var(--bg); }
+  ::-webkit-scrollbar-thumb{ background: var(--border); border-radius: 6px; }
+  ::-webkit-scrollbar-thumb:hover{ background: var(--muted); }
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--border);
+    animation: fadeDown 0.5s ease;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  @keyframes fadeDown{
+    from{ opacity:0; transform: translateY(-8px); }
+    to{ opacity:1; transform: translateY(0); }
+  }
+  header h1{
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 22px;
+    margin:0;
+    letter-spacing: 0.02em;
+  }
+  header h1 span{
+    color: var(--amber);
+    text-shadow: 0 0 18px rgba(242,183,5,0.35);
+  }
+  .stats{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+    display:flex;
+    gap: 22px;
+  }
+  .stats b{
+    color: var(--text);
+    transition: color 0.3s ease;
+  }
+  #stat-dist.updated{ color: var(--amber); }
+
+  .layout{
+    display:grid;
+    grid-template-columns: 300px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 65px);
+  }
+  .panel{
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display:flex;
+    flex-direction:column;
+    gap: 22px;
+    animation: fadeIn 0.6s ease;
+  }
+  @keyframes fadeIn{
+    from{ opacity:0; }
+    to{ opacity:1; }
+  }
+  .panel h2{
+    font-family:'Space Grotesk', sans-serif;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 0 0 10px 0;
+  }
+  select, button{
+    font-family:'Inter', sans-serif;
+    font-size: 14px;
+    width:100%;
+    padding: 9px 10px;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    transition: border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  }
+  select:hover{ border-color: var(--muted); }
+  .checks label{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size: 14px;
+    padding: 6px 8px;
+    color: var(--text);
+    border-radius: 6px;
+    transition: background 0.15s ease;
+  }
+  .checks label:hover{ background: rgba(255,255,255,0.03); }
+  .checks input{ accent-color: var(--amber); }
+  button{
+    cursor:pointer;
+    background: var(--amber);
+    color: #1A1300;
+    border: none;
+    font-weight: 600;
+  }
+  button:hover{
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(242,183,5,0.25);
+  }
+  button:active{ transform: translateY(0); }
+  button.secondary{
+    background: transparent;
+    border: 1px solid var(--teal);
+    color: var(--teal);
+    font-weight: 500;
+  }
+  button.secondary:hover{
+    background: rgba(53,196,201,0.08);
+    box-shadow: 0 4px 14px rgba(53,196,201,0.2);
+  }
+  button:focus-visible, select:focus-visible{
+    outline: 2px solid var(--teal);
+    outline-offset: 2px;
+  }
+
+  .canvas-wrap{
+    padding: 24px;
+    display:flex;
+    flex-direction:column;
+    gap: 16px;
+    animation: fadeIn 0.7s ease;
+  }
+  svg{ width:100%; height: 420px; background: var(--panel); border:1px solid var(--border); border-radius: 10px; }
+  svg line{ transition: stroke 0.3s ease, stroke-width 0.3s ease; }
+  svg circle{ transition: fill 0.3s ease, r 0.2s ease; }
+  .edge-label{ font-family:'IBM Plex Mono', monospace; font-size: 11px; fill: var(--muted); }
+  .node-label{ font-family:'Space Grotesk', sans-serif; font-size: 13px; fill: var(--text); font-weight: 600; }
+
+  .readout{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 13px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    color: var(--muted);
+    min-height: 90px;
+    line-height: 1.6;
+    transition: border-color 0.3s ease;
+  }
+  .readout.active{ border-color: var(--amber); }
+  .readout b{ color: var(--amber); }
+  .readout .order-step{ color: var(--teal); }
+
+  @media (max-width: 720px){
+    .layout{ grid-template-columns: 1fr; }
+    .panel{ border-right:none; border-bottom: 1px solid var(--border); }
+    svg{ height: 320px; }
+    header{ flex-direction: column; align-items:flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Swift<span>Route</span> — Dispatch Console</h1>
+  <div class="stats">
+    <div>NODES <b id="stat-nodes">6</b></div>
+    <div>ROADS <b id="stat-roads">8</b></div>
+    <div>LAST DISTANCE <b id="stat-dist">—</b></div>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="panel">
+    <div>
+      <h2>Shortest Path</h2>
+      <select id="destination">
+        <option value="StopA">Warehouse → StopA</option>
+        <option value="StopB">Warehouse → StopB</option>
+        <option value="StopC">Warehouse → StopC</option>
+        <option value="StopD">Warehouse → StopD</option>
+        <option value="StopE" selected>Warehouse → StopE</option>
+      </select>
+      <br><br>
+      <button id="run-dijkstra">Find Shortest Path</button>
+    </div>
+
+    <div>
+      <h2>Multi-Stop Delivery</h2>
+      <div class="checks" id="stop-checks">
+        <label><input type="checkbox" value="StopA" checked> StopA</label>
+        <label><input type="checkbox" value="StopB"> StopB</label>
+        <label><input type="checkbox" value="StopC" checked> StopC</label>
+        <label><input type="checkbox" value="StopD" checked> StopD</label>
+        <label><input type="checkbox" value="StopE" checked> StopE</label>
+      </div>
+      <br>
+      <button id="run-optimize" class="secondary">Optimize Route</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <svg id="map" viewBox="0 0 800 500"></svg>
+    <div class="readout" id="readout">Select an action on the left to see results here.</div>
+  </div>
+</div>
+
+<script>
+/* ---------- 1. GRAPH (same structure as graph.py) ---------- */
+const graph = {
+  adjacency: {},
+  addRoad(a, b, weight){
+    this.adjacency[a] = this.adjacency[a] || {};
+    this.adjacency[b] = this.adjacency[b] || {};
+    this.adjacency[a][b] = weight;
+    this.adjacency[b][a] = weight;
+  },
+  neighbors(node){ return this.adjacency[node] || {}; },
+  locations(){ return Object.keys(this.adjacency); }
+};
+
+graph.addRoad("Warehouse", "StopA", 4);
+graph.addRoad("Warehouse", "StopB", 8);
+graph.addRoad("StopA", "StopC", 3);
+graph.addRoad("StopA", "StopB", 2);
+graph.addRoad("StopB", "StopD", 5);
+graph.addRoad("StopC", "StopD", 6);
+graph.addRoad("StopC", "StopE", 7);
+graph.addRoad("StopD", "StopE", 2);
+
+/* ---------- 2. DIJKSTRA (same logic as dijkstra.py) ---------- */
+function shortestPath(graph, start, end){
+  const distances = {};
+  graph.locations().forEach(n => distances[n] = Infinity);
+  distances[start] = 0;
+  const previous = {};
+  const visited = new Set();
+  // simple array used as priority queue (fine for small graphs like this)
+  let pq = [[0, start]];
+
+  while (pq.length){
+    pq.sort((a,b) => a[0]-b[0]);
+    const [currentDist, current] = pq.shift();
+    if (visited.has(current)) continue;
+    visited.add(current);
+    if (current === end) break;
+
+    for (const [neighbor, weight] of Object.entries(graph.neighbors(current))){
+      const newDist = currentDist + weight;
+      if (newDist < distances[neighbor]){
+        distances[neighbor] = newDist;
+        previous[neighbor] = current;
+        pq.push([newDist, neighbor]);
+      }
+    }
+  }
+
+  if (!(end in previous) && end !== start) return { path: null, distance: Infinity };
+
+  const path = [end];
+  let node = end;
+  while (node !== start){
+    node = previous[node];
+    path.unshift(node);
+  }
+  return { path, distance: distances[end] };
+}
+
+/* ---------- 3. NEAREST-NEIGHBOR OPTIMIZER (same logic as optimizer.py) ---------- */
+function optimizeRoute(graph, start, stops){
+  let remaining = new Set(stops);
+  let current = start;
+  const visitOrder = [start];
+  const fullPath = [start];
+  let totalDistance = 0;
+
+  while (remaining.size){
+    let bestStop = null, bestDist = Infinity, bestPath = null;
+    for (const stop of remaining){
+      const { path, distance } = shortestPath(graph, current, stop);
+      if (distance < bestDist){
+        bestDist = distance; bestStop = stop; bestPath = path;
+      }
+    }
+    if (bestStop === null) break;
+    visitOrder.push(bestStop);
+    totalDistance += bestDist;
+    fullPath.push(...bestPath.slice(1));
+    current = bestStop;
+    remaining.delete(bestStop);
+  }
+  return { visitOrder, totalDistance, fullPath };
+}
+
+/* ---------- 4. LAYOUT + DRAWING ---------- */
+const positions = {
+  Warehouse: [80, 250],
+  StopA: [260, 110],
+  StopB: [260, 390],
+  StopC: [470, 70],
+  StopD: [470, 430],
+  StopE: [680, 250]
+};
+
+const svg = document.getElementById('map');
+
+function drawBaseGraph(){
+  svg.innerHTML = '';
+  const seen = new Set();
+  for (const a of graph.locations()){
+    for (const [b, weight] of Object.entries(graph.neighbors(a))){
+      const key = [a,b].sort().join('-');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const [x1,y1] = positions[a], [x2,y2] = positions[b];
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1',x1); line.setAttribute('y1',y1);
+      line.setAttribute('x2',x2); line.setAttribute('y2',y2);
+      line.setAttribute('stroke', '#3A4046');
+      line.setAttribute('stroke-width', '2');
+      line.setAttribute('id', 'edge-'+key);
+      svg.appendChild(line);
+
+      const label = document.createElementNS('http://www.w3.org/2000/svg','text');
+      label.setAttribute('x', (x1+x2)/2);
+      label.setAttribute('y', (y1+y2)/2 - 6);
+      label.setAttribute('class','edge-label');
+      label.textContent = weight;
+      svg.appendChild(label);
+    }
+  }
+  for (const [name, [x,y]] of Object.entries(positions)){
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx',x); circle.setAttribute('cy',y);
+    circle.setAttribute('r', name === 'Warehouse' ? 14 : 10);
+    circle.setAttribute('fill', name === 'Warehouse' ? '#F2B705' : '#1C2125');
+    circle.setAttribute('stroke', name === 'Warehouse' ? '#F2B705' : '#35C4C9');
+    circle.setAttribute('stroke-width','2');
+    circle.setAttribute('id', 'node-'+name);
+    svg.appendChild(circle);
+
+    const label = document.createElementNS('http://www.w3.org/2000/svg','text');
+    label.setAttribute('x', x);
+    label.setAttribute('y', y - 20);
+    label.setAttribute('text-anchor','middle');
+    label.setAttribute('class','node-label');
+    label.textContent = name;
+    svg.appendChild(label);
+  }
+}
+drawBaseGraph();
+
+function resetHighlights(){
+  drawBaseGraph();
+}
+
+function animatePath(path, onDone){
+  resetHighlights();
+  let i = 0;
+  function step(){
+    if (i >= path.length - 1){ if (onDone) onDone(); return; }
+    const a = path[i], b = path[i+1];
+    const key = [a,b].sort().join('-');
+    const edge = document.getElementById('edge-'+key);
+    if (edge){
+      edge.setAttribute('stroke', '#F2B705');
+      edge.setAttribute('stroke-width', '4');
+    }
+    const nodeB = document.getElementById('node-'+b);
+    if (nodeB) nodeB.setAttribute('fill', '#35C4C9');
+    i++;
+    setTimeout(step, 450);
+  }
+  step();
+}
+
+/* ---------- 5. UI WIRING ---------- */
+function pulseStat(){
+  const stat = document.getElementById('stat-dist');
+  stat.classList.add('updated');
+  setTimeout(() => stat.classList.remove('updated'), 1200);
+}
+function pulseReadout(){
+  const readout = document.getElementById('readout');
+  readout.classList.add('active');
+  setTimeout(() => readout.classList.remove('active'), 1200);
+}
+
+document.getElementById('run-dijkstra').addEventListener('click', () => {
+  const dest = document.getElementById('destination').value;
+  const { path, distance } = shortestPath(graph, 'Warehouse', dest);
+  document.getElementById('stat-dist').textContent = distance;
+  document.getElementById('readout').innerHTML =
+    `<b>Shortest path</b> to ${dest}: ${path.join(' → ')}<br>Total distance: <b>${distance}</b>`;
+  pulseStat();
+  pulseReadout();
+  animatePath(path);
+});
+
+document.getElementById('run-optimize').addEventListener('click', () => {
+  const stops = Array.from(document.querySelectorAll('#stop-checks input:checked')).map(c => c.value);
+  if (stops.length === 0){
+    document.getElementById('readout').textContent = 'Select at least one stop.';
+    return;
+  }
+  const { visitOrder, totalDistance, fullPath } = optimizeRoute(graph, 'Warehouse', stops);
+  document.getElementById('stat-dist').textContent = totalDistance;
+  document.getElementById('readout').innerHTML =
+    `<b>Optimized visit order:</b> <span class="order-step">${visitOrder.join(' → ')}</span><br>` +
+    `Total distance: <b>${totalDistance}</b><br>` +
+    `Full path: ${fullPath.join(' → ')}`;
+  pulseStat();
+  pulseReadout();
+  animatePath(fullPath);
+});
+</script>
+
+</body>
+</html>
